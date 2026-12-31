@@ -44,6 +44,8 @@ func NewHandler(s Searcher, log *slog.Logger) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /api/v1/flights/search", h.search)
 	mux.HandleFunc("POST /api/v1/flights/search/multi-city", h.searchMultiCity)
+	mux.HandleFunc("GET /api/v1/airports", h.airports)
+	mux.HandleFunc("GET /api/v1/search-options", h.searchOptions)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		h.writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
@@ -53,7 +55,7 @@ func NewHandler(s Searcher, log *slog.Logger) http.Handler {
 	})
 	mux.Handle("GET /docs/", http.StripPrefix("/docs/", http.FileServerFS(ui)))
 	mux.Handle("GET /{$}", http.RedirectHandler("/docs/", http.StatusFound))
-	return h.logRequests(h.recoverPanics(mux))
+	return h.logRequests(h.recoverPanics(h.jsonRouteErrors(mux)))
 }
 
 func (h handler) search(w http.ResponseWriter, r *http.Request) {
@@ -168,6 +170,40 @@ func (h handler) recoverPanics(next http.Handler) http.Handler {
 		next.ServeHTTP(w, r)
 	})
 }
+
+// jsonRouteErrors replaces the plain-text 404 and 405 replies of ServeMux, so
+// that every API error has the same shape.
+func (h handler) jsonRouteErrors(mux *http.ServeMux) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if _, pattern := mux.Handler(r); pattern != "" {
+			mux.ServeHTTP(w, r)
+			return
+		}
+		// No route matched. Let the mux decide why, but keep only the outcome.
+		probe := &routeProbe{header: http.Header{}}
+		mux.ServeHTTP(probe, r)
+		switch probe.status {
+		case http.StatusNotFound:
+			h.writeError(w, http.StatusNotFound, "not_found", "There is no endpoint at this path")
+		case http.StatusMethodNotAllowed:
+			allow := probe.header.Get("Allow")
+			w.Header().Set("Allow", allow)
+			h.writeError(w, http.StatusMethodNotAllowed, "method_not_allowed", "This endpoint only accepts "+allow)
+		default:
+			mux.ServeHTTP(w, r)
+		}
+	})
+}
+
+// routeProbe is a ResponseWriter that discards the body.
+type routeProbe struct {
+	header http.Header
+	status int
+}
+
+func (p *routeProbe) Header() http.Header         { return p.header }
+func (p *routeProbe) Write(b []byte) (int, error) { return len(b), nil }
+func (p *routeProbe) WriteHeader(code int)        { p.status = code }
 
 type statusRecorder struct {
 	http.ResponseWriter

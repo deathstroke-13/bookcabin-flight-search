@@ -89,6 +89,9 @@ const (
 	First          Cabin = "first"
 )
 
+// Cabins lists every cabin class, cheapest first.
+func Cabins() []Cabin { return []Cabin{Economy, PremiumEconomy, Business, First} }
+
 // ParseCabin accepts cabin names and the IATA one-letter class codes.
 func ParseCabin(s string) (Cabin, bool) {
 	switch strings.ToLower(strings.TrimSpace(s)) {

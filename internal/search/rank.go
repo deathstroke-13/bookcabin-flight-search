@@ -56,6 +56,12 @@ const (
 	ArrivalDesc   Sort = "arrival_desc"
 )
 
+// Sorts lists every sort order, in the order a client should show them.
+func Sorts() []Sort {
+	return []Sort{BestValue, PriceAsc, PriceDesc, DurationAsc, DurationDesc,
+		DepartureAsc, DepartureDesc, ArrivalAsc, ArrivalDesc}
+}
+
 type compareFunc = func(a, b flight.Flight) int
 
 var comparers = map[Sort]compareFunc{

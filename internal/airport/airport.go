@@ -3,7 +3,9 @@
 package airport
 
 import (
+	"cmp"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	_ "time/tzdata" // embed the tz database so minimal containers work
@@ -48,6 +50,18 @@ var airports = index(
 func Lookup(code string) (Airport, bool) {
 	a, ok := airports[strings.ToUpper(strings.TrimSpace(code))]
 	return a, ok
+}
+
+// All returns every supported airport, ordered by city and then code.
+func All() []Airport {
+	list := make([]Airport, 0, len(airports))
+	for _, a := range airports {
+		list = append(list, a)
+	}
+	slices.SortFunc(list, func(a, b Airport) int {
+		return cmp.Or(cmp.Compare(a.City, b.City), cmp.Compare(a.Code, b.Code))
+	})
+	return list
 }
 
 func index(list ...Airport) map[string]Airport {

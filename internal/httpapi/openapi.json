@@ -15,6 +15,9 @@
       "name": "Flights"
     },
     {
+      "name": "Reference"
+    },
+    {
       "name": "System"
     }
   ],
@@ -239,6 +242,50 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/airports": {
+      "get": {
+        "tags": [
+          "Reference"
+        ],
+        "operationId": "listAirports",
+        "summary": "List supported airports",
+        "description": "Every airport a search accepts, ordered by city. The mocks only have flights from CGK to DPS.",
+        "responses": {
+          "200": {
+            "description": "Supported airports",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AirportList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/search-options": {
+      "get": {
+        "tags": [
+          "Reference"
+        ],
+        "operationId": "searchOptions",
+        "summary": "List the values a search accepts",
+        "description": "Airlines, cabin classes, sort orders, defaults and limits, for building a search form.",
+        "responses": {
+          "200": {
+            "description": "Accepted values",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchOptions"
                 }
               }
             }
@@ -942,6 +989,8 @@
                   "validation_failed",
                   "invalid_json",
                   "body_too_large",
+                  "not_found",
+                  "method_not_allowed",
                   "providers_unavailable",
                   "internal_error"
                 ]
@@ -985,6 +1034,150 @@
             "enum": [
               "ok"
             ]
+          }
+        }
+      },
+      "AirportList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "airports"
+        ],
+        "properties": {
+          "airports": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Airport"
+            }
+          }
+        }
+      },
+      "Airport": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "city",
+          "timezone",
+          "utc_offset"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "IATA code, used as `origin` and `destination`",
+            "example": "CGK"
+          },
+          "city": {
+            "type": "string",
+            "example": "Jakarta"
+          },
+          "timezone": {
+            "type": "string",
+            "enum": [
+              "WIB",
+              "WITA",
+              "WIT"
+            ]
+          },
+          "utc_offset": {
+            "type": "string",
+            "example": "+07:00"
+          }
+        }
+      },
+      "SearchOptions": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "airlines",
+          "cabin_classes",
+          "sort_orders",
+          "default_cabin_class",
+          "default_sort_order",
+          "max_passengers",
+          "multi_city_segments"
+        ],
+        "properties": {
+          "airlines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Airline"
+            },
+            "description": "Use the code or name in `filters.airlines`"
+          },
+          "cabin_classes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "economy",
+                "premium_economy",
+                "business",
+                "first"
+              ]
+            }
+          },
+          "sort_orders": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "best_value",
+                "price_asc",
+                "price_desc",
+                "duration_asc",
+                "duration_desc",
+                "departure_asc",
+                "departure_desc",
+                "arrival_asc",
+                "arrival_desc"
+              ]
+            }
+          },
+          "default_cabin_class": {
+            "type": "string",
+            "enum": [
+              "economy",
+              "premium_economy",
+              "business",
+              "first"
+            ]
+          },
+          "default_sort_order": {
+            "type": "string",
+            "enum": [
+              "best_value",
+              "price_asc",
+              "price_desc",
+              "duration_asc",
+              "duration_desc",
+              "departure_asc",
+              "departure_desc",
+              "arrival_asc",
+              "arrival_desc"
+            ]
+          },
+          "max_passengers": {
+            "type": "integer",
+            "example": 9
+          },
+          "multi_city_segments": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "min",
+              "max"
+            ],
+            "properties": {
+              "min": {
+                "type": "integer",
+                "example": 2
+              },
+              "max": {
+                "type": "integer",
+                "example": 6
+              }
+            }
           }
         }
       }

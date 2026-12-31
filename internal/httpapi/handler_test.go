@@ -31,11 +31,17 @@ func newServer(providers []provider.Provider) http.Handler {
 	return NewHandler(service, log)
 }
 
-// call sends a request and checks the reply against the OpenAPI document.
+// call posts a search. See request.
 func call(t *testing.T, h http.Handler, path, body string, wantStatus int) []byte {
 	t.Helper()
+	return request(t, h, http.MethodPost, path, body, wantStatus)
+}
+
+// request sends a request and checks the reply against the OpenAPI document.
+func request(t *testing.T, h http.Handler, method, path, body string, wantStatus int) []byte {
+	t.Helper()
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, path, strings.NewReader(body)))
+	h.ServeHTTP(rec, httptest.NewRequest(method, path, strings.NewReader(body)))
 	if rec.Code != wantStatus {
 		t.Fatalf("status %d, want %d: %s", rec.Code, wantStatus, rec.Body)
 	}
@@ -43,7 +49,7 @@ func call(t *testing.T, h http.Handler, path, body string, wantStatus int) []byt
 	if err != nil {
 		t.Fatal(err)
 	}
-	reply, ok := spec.Paths[path]["post"].Responses[strconv.Itoa(wantStatus)]
+	reply, ok := spec.Paths[path][strings.ToLower(method)].Responses[strconv.Itoa(wantStatus)]
 	if !ok {
 		t.Fatalf("status %d is not documented for %s", wantStatus, path)
 	}
@@ -198,6 +204,44 @@ func TestInvalidRequests(t *testing.T) {
 		})
 	}
 	call(t, h, searchPath, `{"origin":"`+strings.Repeat("x", maxBodyBytes)+`"}`, 413)
+}
+
+func TestRouteErrorsAreJSON(t *testing.T) {
+	h := newServer(nil)
+	spec, err := loadSpec()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		method, path string
+		status       int
+		code, allow  string
+	}{
+		{"GET", "/nope", 404, "not_found", ""},
+		{"POST", "/api/v1/flights", 404, "not_found", ""},
+		{"GET", searchPath, 405, "method_not_allowed", "POST"},
+		{"POST", "/api/v1/airports", 405, "method_not_allowed", "GET, HEAD"},
+	} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(tt.method, tt.path, nil))
+		if rec.Code != tt.status || rec.Header().Get("Allow") != tt.allow || rec.Header().Get("Content-Type") != "application/json" {
+			t.Errorf("%s %s: status %d, headers %v", tt.method, tt.path, rec.Code, rec.Header())
+		}
+		for _, problem := range spec.check(spec.Components.Schemas["ErrorResponse"], rec.Body.Bytes()) {
+			t.Errorf("%s %s: %s", tt.method, tt.path, problem)
+		}
+		if got := decode[errorResponse](t, rec.Body.Bytes()).Error.Code; got != tt.code {
+			t.Errorf("%s %s: code %q, want %q", tt.method, tt.path, got, tt.code)
+		}
+	}
+	// Redirects must survive the wrapper.
+	for path, want := range map[string]string{"/": "/docs/", "/docs": "/docs/"} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		if rec.Code/100 != 3 || rec.Header().Get("Location") != want {
+			t.Errorf("%s: status %d, location %q", path, rec.Code, rec.Header().Get("Location"))
+		}
+	}
 }
 
 func TestDocsAreServed(t *testing.T) {

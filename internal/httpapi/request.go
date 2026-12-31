@@ -14,6 +14,9 @@ const (
 	maxPassengers = 9
 	minSegments   = 2
 	maxSegments   = 6
+
+	defaultCabin = flight.Economy
+	defaultSort  = search.BestValue
 )
 
 type searchRequest struct {
@@ -115,9 +118,9 @@ func leg(q *flight.Query, s segmentRequest, prefix string, p *problems) {
 
 // common validates the fields shared by all kinds of search.
 func (r commonRequest) common(p *problems) search.Criteria {
-	c := search.Criteria{Sort: search.BestValue}
+	c := search.Criteria{Sort: defaultSort}
 	c.Query.Passengers = 1
-	c.Query.Cabin = flight.Economy
+	c.Query.Cabin = defaultCabin
 
 	if r.Passengers != nil {
 		c.Query.Passengers = *r.Passengers

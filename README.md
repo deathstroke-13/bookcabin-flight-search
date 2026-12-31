@@ -23,12 +23,24 @@ curl -s localhost:8080/api/v1/flights/search -d '{
 }'
 ```
 
-Tests: `go test -race ./...`
+Or with Docker, without installing Go:
+
+```sh
+docker build -t flight-search .
+docker run --rm -p 8080:8080 flight-search
+```
+
+If port 8080 is taken, use `-p 8081:8080` and open port 8081 instead. Pass settings with `-e`, for example
+`-e AIRASIA_SUCCESS_RATE=0`.
+
+Tests: `go test -race ./...` (the race detector needs a C compiler; without one, leave out `-race`)
 
 | Endpoint | Purpose |
 |---|---|
 | `POST /api/v1/flights/search` | One way, or round trip when `returnDate` is set |
 | `POST /api/v1/flights/search/multi-city` | Two to six segments |
+| `GET /api/v1/airports` | Supported airports, with city and time zone |
+| `GET /api/v1/search-options` | Airlines, cabin classes, sort orders, defaults and limits for a search form |
 | `GET /healthz` | Liveness |
 
 **Mock data limits.** The supplied files only contain CGK to DPS on 2025-12-15. Any other route or date
@@ -51,6 +63,7 @@ Each layer depends only on the ones below it. A provider is a *transport* (how t
 
 - **One provider cannot break a search.** Errors, timeouts and panics are caught per provider and listed
   in `metadata.provider_errors`. The API returns 502 only when every provider fails.
+- **Every API error has the same JSON shape**, including 404 and 405 for unknown paths and wrong methods.
 - **One bad record cannot break a provider.** Records are decoded one by one. Invalid ones are logged,
   dropped and counted in `metadata.rejected_flights`.
 - **Retries** apply only to transient failures, use exponential backoff with jitter, and each one consumes
