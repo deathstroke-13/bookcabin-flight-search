@@ -1,0 +1,993 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Flight Search & Aggregation API",
+    "version": "1.0.0",
+    "description": "Searches Garuda Indonesia, Lion Air, Batik Air and AirAsia in parallel and returns one normalized, ranked list.\n\nThe providers are mocks. They only have flights for **CGK to DPS on 2025-12-15**, so any other route or date returns an empty list."
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Flights"
+    },
+    {
+      "name": "System"
+    }
+  ],
+  "paths": {
+    "/api/v1/flights/search": {
+      "post": {
+        "tags": [
+          "Flights"
+        ],
+        "operationId": "searchFlights",
+        "summary": "Search one-way or round-trip flights",
+        "description": "Send `returnDate` for a round trip. Results are ranked by best value unless `sortBy` says otherwise.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchRequest"
+              },
+              "examples": {
+                "oneWay": {
+                  "summary": "One way (request from the assignment)",
+                  "value": {
+                    "origin": "CGK",
+                    "destination": "DPS",
+                    "departureDate": "2025-12-15",
+                    "returnDate": null,
+                    "passengers": 1,
+                    "cabinClass": "economy"
+                  }
+                },
+                "cheapestDirect": {
+                  "summary": "Direct flights, cheapest first",
+                  "value": {
+                    "origin": "CGK",
+                    "destination": "DPS",
+                    "departureDate": "2025-12-15",
+                    "filters": {
+                      "maxStops": 0
+                    },
+                    "sortBy": "price_asc"
+                  }
+                },
+                "allFilters": {
+                  "summary": "Every filter",
+                  "value": {
+                    "origin": "CGK",
+                    "destination": "DPS",
+                    "departureDate": "2025-12-15",
+                    "passengers": 2,
+                    "filters": {
+                      "minPrice": 500000,
+                      "maxPrice": 1500000,
+                      "maxStops": 1,
+                      "airlines": [
+                        "GA",
+                        "ID",
+                        "Lion Air"
+                      ],
+                      "departureTime": {
+                        "from": "05:00",
+                        "to": "12:00"
+                      },
+                      "arrivalTime": {
+                        "from": "08:00",
+                        "to": "15:00"
+                      },
+                      "minDurationMinutes": 60,
+                      "maxDurationMinutes": 180
+                    },
+                    "sortBy": "departure_asc"
+                  }
+                },
+                "roundTrip": {
+                  "summary": "Round trip (the mocks have no return flights)",
+                  "value": {
+                    "origin": "CGK",
+                    "destination": "DPS",
+                    "departureDate": "2025-12-15",
+                    "returnDate": "2025-12-20"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Search results. Failed providers are listed in metadata and do not fail the search.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed JSON or invalid fields. All invalid fields are listed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Body over 64 KiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Every provider failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/flights/search/multi-city": {
+      "post": {
+        "tags": [
+          "Flights"
+        ],
+        "operationId": "searchMultiCity",
+        "summary": "Search multi-city flights",
+        "description": "Two to six segments in date order. Each leg is searched independently.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MultiCityRequest"
+              },
+              "examples": {
+                "twoSegments": {
+                  "summary": "Two segments (the mocks only cover the first)",
+                  "value": {
+                    "segments": [
+                      {
+                        "origin": "CGK",
+                        "destination": "DPS",
+                        "departureDate": "2025-12-15"
+                      },
+                      {
+                        "origin": "DPS",
+                        "destination": "SUB",
+                        "departureDate": "2025-12-18"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Search results. Failed providers are listed in metadata and do not fail the search.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MultiCityResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed JSON or invalid fields. All invalid fields are listed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Body over 64 KiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Every provider failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/healthz": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "operationId": "health",
+        "summary": "Liveness check",
+        "responses": {
+          "200": {
+            "description": "The process is up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "SearchRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "origin",
+          "destination",
+          "departureDate"
+        ],
+        "properties": {
+          "origin": {
+            "type": "string",
+            "description": "IATA airport code",
+            "example": "CGK"
+          },
+          "destination": {
+            "type": "string",
+            "description": "IATA airport code",
+            "example": "DPS"
+          },
+          "departureDate": {
+            "type": "string",
+            "format": "date",
+            "description": "Local date at the origin airport",
+            "example": "2025-12-15"
+          },
+          "returnDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Set this for a round trip. Leave out or null for one way."
+          },
+          "passengers": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9,
+            "default": 1,
+            "description": "Flights with fewer seats left are left out."
+          },
+          "cabinClass": {
+            "type": "string",
+            "enum": [
+              "economy",
+              "premium_economy",
+              "business",
+              "first"
+            ],
+            "default": "economy"
+          },
+          "filters": {
+            "$ref": "#/components/schemas/Filters"
+          },
+          "sortBy": {
+            "type": "string",
+            "enum": [
+              "best_value",
+              "price_asc",
+              "price_desc",
+              "duration_asc",
+              "duration_desc",
+              "departure_asc",
+              "departure_desc",
+              "arrival_asc",
+              "arrival_desc"
+            ],
+            "default": "best_value"
+          }
+        }
+      },
+      "MultiCityRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "segments"
+        ],
+        "properties": {
+          "segments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Segment"
+            },
+            "minItems": 2,
+            "maxItems": 6
+          },
+          "passengers": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9,
+            "default": 1,
+            "description": "Flights with fewer seats left are left out."
+          },
+          "cabinClass": {
+            "type": "string",
+            "enum": [
+              "economy",
+              "premium_economy",
+              "business",
+              "first"
+            ],
+            "default": "economy"
+          },
+          "filters": {
+            "$ref": "#/components/schemas/Filters"
+          },
+          "sortBy": {
+            "type": "string",
+            "enum": [
+              "best_value",
+              "price_asc",
+              "price_desc",
+              "duration_asc",
+              "duration_desc",
+              "departure_asc",
+              "departure_desc",
+              "arrival_asc",
+              "arrival_desc"
+            ],
+            "default": "best_value"
+          }
+        }
+      },
+      "Segment": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "origin",
+          "destination",
+          "departureDate"
+        ],
+        "properties": {
+          "origin": {
+            "type": "string",
+            "description": "IATA airport code",
+            "example": "CGK"
+          },
+          "destination": {
+            "type": "string",
+            "description": "IATA airport code",
+            "example": "DPS"
+          },
+          "departureDate": {
+            "type": "string",
+            "format": "date",
+            "description": "Local date at the origin airport",
+            "example": "2025-12-15"
+          }
+        }
+      },
+      "Filters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "minPrice": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "IDR, inclusive"
+          },
+          "maxPrice": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "IDR, inclusive"
+          },
+          "maxStops": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "0 means direct flights only"
+          },
+          "airlines": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Airline codes or names, any case",
+            "example": [
+              "GA",
+              "Lion Air"
+            ]
+          },
+          "departureTime": {
+            "$ref": "#/components/schemas/TimeWindow"
+          },
+          "arrivalTime": {
+            "$ref": "#/components/schemas/TimeWindow"
+          },
+          "minDurationMinutes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "maxDurationMinutes": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "description": "All filters are optional and are combined with AND. On round trips and multi-city searches they apply to every leg."
+      },
+      "TimeWindow": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "type": "string",
+            "example": "06:00",
+            "description": "HH:MM, defaults to 00:00"
+          },
+          "to": {
+            "type": "string",
+            "example": "12:00",
+            "description": "HH:MM, defaults to 23:59"
+          }
+        },
+        "description": "Time of day at the airport, both ends inclusive. If from is later than to, the window crosses midnight."
+      },
+      "SearchResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "search_criteria",
+          "metadata",
+          "flights"
+        ],
+        "properties": {
+          "search_criteria": {
+            "$ref": "#/components/schemas/SearchCriteria"
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/Metadata"
+          },
+          "flights": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Flight"
+            }
+          },
+          "return_trip": {
+            "$ref": "#/components/schemas/Leg"
+          }
+        },
+        "description": "return_trip is present only for round trips."
+      },
+      "MultiCityResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "legs"
+        ],
+        "properties": {
+          "legs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Leg"
+            }
+          }
+        }
+      },
+      "Leg": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "search_criteria",
+          "metadata",
+          "flights"
+        ],
+        "properties": {
+          "search_criteria": {
+            "$ref": "#/components/schemas/SearchCriteria"
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/Metadata"
+          },
+          "flights": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Flight"
+            }
+          }
+        }
+      },
+      "SearchCriteria": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "origin",
+          "destination",
+          "departure_date",
+          "passengers",
+          "cabin_class"
+        ],
+        "properties": {
+          "origin": {
+            "type": "string",
+            "example": "CGK"
+          },
+          "destination": {
+            "type": "string",
+            "example": "DPS"
+          },
+          "departure_date": {
+            "type": "string",
+            "format": "date",
+            "example": "2025-12-15"
+          },
+          "passengers": {
+            "type": "integer",
+            "example": 1
+          },
+          "cabin_class": {
+            "type": "string",
+            "enum": [
+              "economy",
+              "premium_economy",
+              "business",
+              "first"
+            ]
+          }
+        }
+      },
+      "Metadata": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "total_results",
+          "providers_queried",
+          "providers_succeeded",
+          "providers_failed",
+          "search_time_ms",
+          "cache_hit"
+        ],
+        "properties": {
+          "total_results": {
+            "type": "integer",
+            "description": "Flights returned, after filtering"
+          },
+          "providers_queried": {
+            "type": "integer"
+          },
+          "providers_succeeded": {
+            "type": "integer"
+          },
+          "providers_failed": {
+            "type": "integer"
+          },
+          "search_time_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "cache_hit": {
+            "type": "boolean"
+          },
+          "provider_errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProviderError"
+            },
+            "description": "Present only when a provider failed"
+          },
+          "rejected_flights": {
+            "type": "integer",
+            "description": "Provider records dropped because they failed validation. Left out when zero."
+          }
+        }
+      },
+      "ProviderError": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "provider",
+          "reason"
+        ],
+        "properties": {
+          "provider": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "timeout",
+              "rate_limited",
+              "invalid_response",
+              "unavailable"
+            ]
+          }
+        }
+      },
+      "Flight": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "provider",
+          "airline",
+          "flight_number",
+          "departure",
+          "arrival",
+          "duration",
+          "stops",
+          "price",
+          "available_seats",
+          "cabin_class",
+          "aircraft",
+          "amenities",
+          "baggage",
+          "best_value_score"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "QZ7250_AirAsia"
+          },
+          "provider": {
+            "type": "string",
+            "example": "AirAsia"
+          },
+          "airline": {
+            "$ref": "#/components/schemas/Airline"
+          },
+          "flight_number": {
+            "type": "string",
+            "example": "QZ7250"
+          },
+          "departure": {
+            "$ref": "#/components/schemas/Point"
+          },
+          "arrival": {
+            "$ref": "#/components/schemas/Point"
+          },
+          "duration": {
+            "$ref": "#/components/schemas/Duration"
+          },
+          "stops": {
+            "type": "integer",
+            "example": 1
+          },
+          "price": {
+            "$ref": "#/components/schemas/Price"
+          },
+          "available_seats": {
+            "type": "integer",
+            "example": 88
+          },
+          "cabin_class": {
+            "type": "string",
+            "enum": [
+              "economy",
+              "premium_economy",
+              "business",
+              "first"
+            ]
+          },
+          "aircraft": {
+            "type": "string",
+            "nullable": true,
+            "description": "null when the provider does not say"
+          },
+          "amenities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "baggage": {
+            "$ref": "#/components/schemas/Baggage"
+          },
+          "best_value_score": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Higher is better. 100 * (0.5 * cheapest/price + 0.3 * shortest/duration + 0.2 / (1 + stops)), measured against all flights for the route before filtering."
+          },
+          "layovers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Layover"
+            }
+          },
+          "other_offers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Offer"
+            },
+            "description": "Pricier offers for the same flight from other providers"
+          },
+          "data_warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Contradictions found in the provider's data"
+          }
+        }
+      },
+      "Airline": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "code"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "AirAsia"
+          },
+          "code": {
+            "type": "string",
+            "example": "QZ"
+          }
+        }
+      },
+      "Point": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "airport",
+          "city",
+          "datetime",
+          "timestamp",
+          "timezone"
+        ],
+        "properties": {
+          "airport": {
+            "type": "string",
+            "example": "CGK"
+          },
+          "city": {
+            "type": "string",
+            "example": "Jakarta"
+          },
+          "datetime": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2025-12-15T15:15:00+07:00"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix seconds",
+            "example": 1765786500
+          },
+          "timezone": {
+            "type": "string",
+            "enum": [
+              "WIB",
+              "WITA",
+              "WIT"
+            ]
+          }
+        }
+      },
+      "Duration": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "total_minutes",
+          "formatted"
+        ],
+        "properties": {
+          "total_minutes": {
+            "type": "integer",
+            "description": "Total trip time including layovers",
+            "example": 260
+          },
+          "formatted": {
+            "type": "string",
+            "example": "4h 20m"
+          }
+        }
+      },
+      "Price": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "amount",
+          "currency",
+          "formatted"
+        ],
+        "properties": {
+          "amount": {
+            "type": "integer",
+            "format": "int64",
+            "example": 485000
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "IDR"
+            ]
+          },
+          "formatted": {
+            "type": "string",
+            "example": "Rp 485.000"
+          }
+        },
+        "description": "Fare as quoted by the provider, not multiplied by the number of passengers."
+      },
+      "Baggage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "carry_on",
+          "checked"
+        ],
+        "properties": {
+          "carry_on": {
+            "type": "string",
+            "example": "7 kg"
+          },
+          "checked": {
+            "type": "string",
+            "example": "20 kg"
+          }
+        }
+      },
+      "Layover": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "airport",
+          "duration_minutes"
+        ],
+        "properties": {
+          "airport": {
+            "type": "string",
+            "example": "SOC"
+          },
+          "duration_minutes": {
+            "type": "integer",
+            "example": 95
+          }
+        }
+      },
+      "Offer": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "provider",
+          "price",
+          "available_seats"
+        ],
+        "properties": {
+          "provider": {
+            "type": "string"
+          },
+          "price": {
+            "$ref": "#/components/schemas/Price"
+          },
+          "available_seats": {
+            "type": "integer"
+          }
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "code",
+              "message"
+            ],
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "validation_failed",
+                  "invalid_json",
+                  "body_too_large",
+                  "providers_unavailable",
+                  "internal_error"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "field",
+                    "message"
+                  ],
+                  "properties": {
+                    "field": {
+                      "type": "string",
+                      "example": "departureDate"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "Health": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok"
+            ]
+          }
+        }
+      }
+    }
+  }
+}
